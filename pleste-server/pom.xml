@@ -273,6 +273,7 @@
                     <!-- Só probas de unidade: as de integración levantan o servidor e fan a análise moi lenta -->
                     <excludedTestClasses>
                         <param>*IT</param>
+                        <param>*SearchResourcePerformanceTest</param>
                     </excludedTestClasses>
                     <threads>4</threads>
                     <timestampedReports>false</timestampedReports>

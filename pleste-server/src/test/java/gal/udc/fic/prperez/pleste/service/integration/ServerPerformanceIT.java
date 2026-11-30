@@ -22,7 +22,10 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest(classes = Application.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+		classes = Application.class,
+		webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+		properties = "spring.datasource.url=jdbc:h2:mem:pleste-server-performance-test;DB_CLOSE_DELAY=-1")
 @DisplayName("JETM execution-time measurements over real server endpoints")
 public class ServerPerformanceIT {
 

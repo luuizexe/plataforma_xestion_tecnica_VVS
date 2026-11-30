@@ -13,10 +13,12 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.IOException;
 import java.io.Writer;
-import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,7 +26,9 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
 
+@ExtendWith(MockitoExtension.class)
 @DisplayName("JETM unit performance measurements for SearchResource")
 class SearchResourcePerformanceTest {
 
@@ -32,6 +36,9 @@ class SearchResourcePerformanceTest {
 	private static final int SAMPLE_COUNT = 10;
 	private static final String QUERY = "template.name~\".*\"";
 	private static final EtmMonitor MONITOR = new FlatMonitor(new Java15NanoTimer());
+
+	@Mock
+	private SQLTemplateDao templateDao;
 
 	private SearchResource resource;
 
@@ -49,15 +56,7 @@ class SearchResourcePerformanceTest {
 					return template;
 				})
 				.toList();
-		SQLTemplateDao templateDao = (SQLTemplateDao) Proxy.newProxyInstance(
-				SQLTemplateDao.class.getClassLoader(),
-				new Class<?>[] {SQLTemplateDao.class},
-				(proxy, method, arguments) -> {
-					if (method.getName().equals("findAll") && method.getParameterCount() == 0) {
-						return templates;
-					}
-					throw new UnsupportedOperationException("Unexpected DAO call: " + method.getName());
-				});
+		when(templateDao.findAll()).thenReturn(templates);
 		SQLDaoFactoryUtil daoFactory = new SQLDaoFactoryUtil(templateDao, null, null, null, null, null);
 		resource = new SearchResource(daoFactory);
 
