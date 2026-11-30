@@ -313,4 +313,102 @@ public class SearchResourceIT {
 		assertEquals(List.of(firstName, secondName),
 				results.stream().map(User::getUsername).sorted().toList());
 	}
+
+	@Test
+	@DisplayName("Template search returns cached results until its cache is cleared")
+	void searchTemplatesReturnsCachedResultsUntilCacheIsCleared() {
+		String prefix = unique("TemplateCacheConsistency");
+		String firstName = prefix + "_A";
+		String secondName = prefix + "_B";
+		String query = "template.name ~ \"" + prefix + ".*\"";
+
+		createTemplate(firstName, List.of());
+
+		List<Template> firstResults =
+				searchResource.searchTemplates(query, null, null);
+
+		assertEquals(List.of(firstName),
+				firstResults.stream().map(Template::getName).toList());
+
+		createTemplate(secondName, List.of());
+
+		List<Template> cachedResults =
+				searchResource.searchTemplates(query, null, null);
+
+		assertEquals(List.of(firstName),
+				cachedResults.stream().map(Template::getName).toList());
+
+		searchResource.clearTemplateCache(query);
+
+		List<Template> refreshedResults =
+				searchResource.searchTemplates(query, null, null);
+
+		assertEquals(List.of(firstName, secondName),
+				refreshedResults.stream().map(Template::getName).sorted().toList());
+	}
+
+	@Test
+	@DisplayName("Component search returns cached results until its cache is cleared")
+	void searchComponentsReturnsCachedResultsUntilCacheIsCleared() {
+		String suffix = unique("ComponentCacheConsistency");
+		Template template = createComponentTemplate(suffix);
+
+		String firstName = "BoardA_" + suffix;
+		String secondName = "BoardB_" + suffix;
+		String query = "component.name ~ \"Board.*_" + suffix + "\"";
+
+		createComponent(template, firstName, "A", "220");
+
+		List<Component> firstResults =
+				searchResource.searchComponents(query, null, null);
+
+		assertEquals(List.of(firstName),
+				firstResults.stream().map(Component::getName).toList());
+
+		createComponent(template, secondName, "B", "110");
+
+		List<Component> cachedResults =
+				searchResource.searchComponents(query, null, null);
+
+		assertEquals(List.of(firstName),
+				cachedResults.stream().map(Component::getName).toList());
+
+		searchResource.clearComponentCache(query);
+
+		List<Component> refreshedResults =
+				searchResource.searchComponents(query, null, null);
+
+		assertEquals(List.of(firstName, secondName),
+				refreshedResults.stream().map(Component::getName).sorted().toList());
+	}
+
+	@Test
+	@DisplayName("User search returns cached results until its cache is cleared")
+	void searchUsersReturnsCachedResultsUntilCacheIsCleared() {
+		String prefix = unique("UserCacheConsistency");
+		String firstName = createUser(prefix + "_A");
+		String query = "user.name ~ \"" + prefix + ".*\"";
+
+		List<User> firstResults =
+				searchResource.searchUsers(query, null, null);
+
+		assertEquals(List.of(firstName),
+				firstResults.stream().map(User::getUsername).toList());
+
+		String secondName = createUser(prefix + "_B");
+
+		List<User> cachedResults =
+				searchResource.searchUsers(query, null, null);
+
+		assertEquals(List.of(firstName),
+				cachedResults.stream().map(User::getUsername).toList());
+
+		searchResource.clearUserCache(query);
+
+		List<User> refreshedResults =
+				searchResource.searchUsers(query, null, null);
+
+		assertEquals(List.of(firstName, secondName),
+				refreshedResults.stream().map(User::getUsername).sorted().toList());
+	}
 }
