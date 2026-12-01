@@ -173,7 +173,7 @@ public class TemplateTest {
 	@DisplayName("equals returns false when comparing against different class")
 	void testEqualsDifferentClass() {
 		Template template = new Template(5L);
-		assertNotEquals("5", template);
+		assertFalse(template.equals("5"));
 	}
 
 	@Test

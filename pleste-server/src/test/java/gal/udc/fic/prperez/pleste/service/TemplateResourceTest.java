@@ -20,6 +20,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import java.util.*;
 
@@ -319,5 +321,103 @@ public class TemplateResourceTest {
 		when(templateDatabase.existsById(1L)).thenReturn(false);
 
 		assertThrows(TemplateFieldNotFoundException.class, () -> resource.getFieldTemplate("1", "99"));
+	}
+
+		@Test
+	@DisplayName("getAllTemplates with null skip and non-null count defaults to page 0")
+	void testGetAllTemplatesWithNullSkipUsesPageZero() {
+		Page<Template> page = new PageImpl<>(List.of(new Template(1L)));
+		when(templateDatabase.findAll(any(Pageable.class))).thenReturn(page);
+
+		resource.getAllTemplates(null, 10);
+		verify(templateDatabase).findAll(PageRequest.of(0, 10, Sort.by("id")));
+	}
+
+	@Test
+	@DisplayName("getAllTemplates with positive skip requests the specified page")
+	void testGetAllTemplatesWithPositiveSkipUsesRequestedPage() {
+		Page<Template> page = new PageImpl<>(List.of(new Template(1L)));
+		when(templateDatabase.findAll(any(Pageable.class))).thenReturn(page);
+
+		resource.getAllTemplates(2, 5);
+		verify(templateDatabase).findAll(PageRequest.of(2, 5, Sort.by("id")));
+	}
+
+	@Test
+	@DisplayName("getTemplatesByName returns empty list when no template matches")
+	void testGetTemplatesByNameReturnsEmptyListWhenNoMatch() {
+		when(templateDatabase.findByName("Unknown")).thenReturn(Collections.emptyList());
+
+		List<Template> result = resource.getTemplatesByName("Unknown");
+		assertTrue(result.isEmpty());
+	}
+
+	@Test
+	@DisplayName("getTemplateComponents strips returned component template to id only")
+	void testGetTemplateComponentsStripsTemplateToIdOnly() throws TemplateNotFoundException {
+		when(templateDatabase.existsById(1L)).thenReturn(true);
+		Component comp = new Component();
+		comp.setId(101L);
+		comp.setTemplate(new Template(1L, "FullName", "FullDesc", new ArrayList<>()));
+		when(sqlComponentDao.findByTemplate(any(Template.class))).thenReturn(List.of(comp));
+
+		List<Component> components = resource.getTemplateComponents("1");
+		assertNull(components.get(0).getTemplate().getName());
+	}
+
+	@Test
+	@DisplayName("getFieldsTemplate throws TemplateNotFoundException when template does not exist")
+	void testGetFieldsTemplateNotFoundThrows() {
+		when(templateDatabase.findById(99L)).thenReturn(Optional.empty());
+
+		assertThrows(TemplateNotFoundException.class, () -> resource.getFieldsTemplate("99"));
+	}
+
+	@Test
+	@DisplayName("addFieldTemplate succeeds when field name exists only in another template")
+	void testAddFieldTemplateSucceedsWhenFieldNameExistsInAnotherTemplate() throws Exception {
+		TemplateField tf = new TemplateField(null, "cpu", true, FieldTypes.TEXT);
+		TemplateField savedField = new TemplateField(60L, "cpu", true, FieldTypes.TEXT);
+		Template t = new Template(5L, "Server", "Desc", new ArrayList<>());
+
+		when(templateDatabase.existsById(5L)).thenReturn(true);
+		when(templateFieldDatabase.existsByName("cpu")).thenReturn(true);
+		when(templateFieldDatabase.findByTemplateFieldName("cpu")).thenReturn(List.of(99L));
+		when(sqlComponentDao.findByTemplate(any(Template.class))).thenReturn(Collections.emptyList());
+		when(templateDatabase.getReferenceById(5L)).thenReturn(t);
+		when(templateFieldDatabase.save(tf)).thenReturn(savedField);
+
+		Long generatedId = resource.addFieldTemplate("5", tf);
+		assertEquals(60L, generatedId);
+	}
+
+	@Test
+	@DisplayName("getFieldTemplate throws TemplateFieldNotFoundException when field belongs to another template")
+	void testGetFieldTemplateThrowsWhenFieldBelongsToAnotherTemplate() {
+		TemplateField otherField = new TemplateField(99L, "other", false, FieldTypes.TEXT);
+		Template t = new Template(1L, "T1", "D", List.of(otherField));
+
+		when(templateDatabase.existsById(1L)).thenReturn(true);
+		when(templateFieldDatabase.existsById(20L)).thenReturn(true);
+		when(templateDatabase.getReferenceById(1L)).thenReturn(t);
+
+		assertThrows(TemplateFieldNotFoundException.class, () -> resource.getFieldTemplate("1", "20"));
+	}
+
+	@Test
+	@DisplayName("modifyFieldTemplate throws TemplateFieldNotFoundException when field does not exist")
+	void testModifyFieldTemplateNotFoundThrows() {
+		TemplateField tf = new TemplateField(99L, "missing", false, FieldTypes.TEXT);
+		when(templateFieldDatabase.existsById(99L)).thenReturn(false);
+
+		assertThrows(TemplateFieldNotFoundException.class, () -> resource.modifyFieldTemplate("1", "99", tf));
+	}
+
+	@Test
+	@DisplayName("removeTemplateField throws TemplateFieldNotFoundException when field does not exist")
+	void testRemoveTemplateFieldNotFoundThrows() {
+		when(templateFieldDatabase.existsById(99L)).thenReturn(false);
+
+		assertThrows(TemplateFieldNotFoundException.class, () -> resource.removeTemplateField("1", "99"));
 	}
 }

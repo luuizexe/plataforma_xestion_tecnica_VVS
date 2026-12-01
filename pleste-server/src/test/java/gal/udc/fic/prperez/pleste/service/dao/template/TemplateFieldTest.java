@@ -167,7 +167,7 @@ public class TemplateFieldTest {
 	@DisplayName("equals returns false when comparing against different class")
 	void testEqualsDifferentClass() {
 		TemplateField field = new TemplateField(10L);
-		assertNotEquals("10", field);
+		assertFalse(field.equals("10"));
 	}
 
 	@Test
