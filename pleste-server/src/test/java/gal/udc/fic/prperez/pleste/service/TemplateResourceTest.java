@@ -405,6 +405,15 @@ public class TemplateResourceTest {
 	}
 
 	@Test
+	@DisplayName("getFieldTemplate throws TemplateFieldNotFoundException when template exists but field does not")
+	void testGetFieldTemplateFieldNotFoundThrows() {
+		when(templateDatabase.existsById(1L)).thenReturn(true);
+		when(templateFieldDatabase.existsById(99L)).thenReturn(false);
+
+		assertThrows(TemplateFieldNotFoundException.class, () -> resource.getFieldTemplate("1", "99"));
+	}
+
+	@Test
 	@DisplayName("modifyFieldTemplate throws TemplateFieldNotFoundException when field does not exist")
 	void testModifyFieldTemplateNotFoundThrows() {
 		TemplateField tf = new TemplateField(99L, "missing", false, FieldTypes.TEXT);
