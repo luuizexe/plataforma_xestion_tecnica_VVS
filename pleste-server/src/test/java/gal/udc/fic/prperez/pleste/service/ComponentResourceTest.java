@@ -10,8 +10,11 @@ import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -61,7 +64,7 @@ public class ComponentResourceTest {
 	// addComponent tests
 	// ==========================================
 
-	@Disabled("ISSUE #1: Falla con NullPointerException en código original al acceder a template.getName() cuando template es null")
+	@Disabled("Bug conocido: NullPointerException en código original al acceder a template.getName() cuando template es null")
 	@Test
 	@DisplayName("addComponent throws TemplateNotFoundException when template is null")
 	void testAddComponentNullTemplate() {
@@ -77,6 +80,22 @@ public class ComponentResourceTest {
 		when(sqlTemplateDao.existsById(99L)).thenReturn(false);
 
 		assertThrows(TemplateNotFoundException.class, () -> resource.addComponent(component));
+	}
+
+	@Test
+	@DisplayName("addComponent TemplateNotFoundException message includes missing template id")
+	void testAddComponentTemplateNotExistsMessageIncludesId() {
+		Template template = new Template(99L, "MissingTpl", "Desc", List.of());
+		Component component = new Component(1L, "Comp", "Desc", template, new ArrayList<>());
+		when(sqlTemplateDao.existsById(99L)).thenReturn(false);
+
+		TemplateNotFoundException ex = null;
+		try {
+			resource.addComponent(component);
+		} catch (TemplateNotFoundException e) {
+			ex = e;
+		}
+		assertEquals("Template 99 (MissingTpl) not found", ex != null ? ex.getMessage() : "");
 	}
 
 	@Test
@@ -96,6 +115,32 @@ public class ComponentResourceTest {
 		component.setFields(fields);
 
 		assertThrows(ComponentFieldIsMandatoryException.class, () -> resource.addComponent(component));
+	}
+
+	@Test
+	@DisplayName("addComponent ComponentFieldIsMandatoryException message lists missing mandatory field name")
+	void testAddComponentMandatoryFieldMissingMessage() {
+		Template template = new Template(1L);
+		TemplateField tfMandatory = new TemplateField(10L, "mandatoryField", true, FieldTypes.TEXT);
+		TemplateField tfOptional = new TemplateField(11L, "optionalField", false, FieldTypes.TEXT);
+		template.setFields(List.of(tfMandatory, tfOptional));
+
+		when(sqlTemplateDao.existsById(1L)).thenReturn(true);
+		when(sqlTemplateDao.getReferenceById(1L)).thenReturn(template);
+
+		Component component = new Component();
+		component.setTemplate(template);
+		component.setFields(new ArrayList<>(List.of(
+				new TextField(null, null, tfMandatory),
+				new TextField(null, "filled", tfOptional))));
+
+		ComponentFieldIsMandatoryException ex = null;
+		try {
+			resource.addComponent(component);
+		} catch (ComponentFieldIsMandatoryException e) {
+			ex = e;
+		}
+		assertEquals("Field mandatoryField,  is mandatory", ex != null ? ex.getMessage() : "");
 	}
 
 	@Test
@@ -138,6 +183,28 @@ public class ComponentResourceTest {
 
 		Long resultId = resource.addComponent(component);
 		assertEquals(555L, resultId);
+	}
+
+	@RepeatedTest(5)
+	@DisplayName("addComponent returns random generated IDs from persistence layer")
+	void testAddComponentRandomGeneratedId() {
+		long generatedId = 1L + new Random().nextInt(100000);
+		Template template = new Template(1L);
+		TemplateField tf = new TemplateField(10L, "title", true, FieldTypes.TEXT);
+		template.setFields(List.of(tf));
+
+		when(sqlTemplateDao.existsById(1L)).thenReturn(true);
+		when(sqlTemplateDao.getReferenceById(1L)).thenReturn(template);
+
+		Component component = new Component();
+		component.setTemplate(template);
+		List<Field<?>> fields = new ArrayList<>(List.of(new TextField(null, "Val", tf)));
+		component.setFields(fields);
+
+		Component saved = new Component(generatedId, "Comp", "Desc", template, fields);
+		when(componentDatabase.save(any(Component.class))).thenReturn(saved);
+
+		assertEquals(generatedId, resource.addComponent(component));
 	}
 
 	@Test
@@ -242,6 +309,17 @@ public class ComponentResourceTest {
 	}
 
 	@Test
+	@DisplayName("getComponent strips template details keeping only template id")
+	void testGetComponentStripsTemplateName() {
+		Template template = new Template(99L, "FullTemplate", "desc", null);
+		Component comp = new Component(10L, "Comp", "desc", template, null);
+		when(componentDatabase.findById(10L)).thenReturn(Optional.of(comp));
+
+		Component result = resource.getComponent("10");
+		assertNull(result.getTemplate().getName());
+	}
+
+	@Test
 	@DisplayName("getComponent throws ComponentNotFoundException when component not found")
 	void testGetComponentNotFound() {
 		when(componentDatabase.findById(999L)).thenReturn(Optional.empty());
@@ -263,7 +341,7 @@ public class ComponentResourceTest {
 	}
 
 	@Test
-	@DisplayName("modifyComponent updates name and description when component exists")
+	@DisplayName("modifyComponent updates name when component exists")
 	void testModifyComponentSuccess() {
 		TemplateField tf = new TemplateField(1L, "title", false, FieldTypes.TEXT);
 		TextField existingField = new TextField(10L, "OldText", tf);
@@ -277,6 +355,123 @@ public class ComponentResourceTest {
 
 		resource.modifyComponent("50", updated);
 		assertEquals("NewName", existing.getName());
+	}
+
+	@Test
+	@DisplayName("modifyComponent updates description when component exists")
+	void testModifyComponentUpdatesDescription() {
+		TemplateField tf = new TemplateField(1L, "title", false, FieldTypes.TEXT);
+		TextField existingField = new TextField(10L, "OldText", tf);
+		Component existing = new Component(50L, "OldName", "OldDesc", null, new ArrayList<>(List.of(existingField)));
+
+		when(componentDatabase.existsById(50L)).thenReturn(true);
+		when(componentDatabase.getReferenceById(50L)).thenReturn(existing);
+
+		Component updated = new Component(50L, "NewName", "NewDesc", null, List.of(new TextField(10L, "NewText", tf)));
+
+		resource.modifyComponent("50", updated);
+		assertEquals("NewDesc", existing.getDescription());
+	}
+
+	@Test
+	@DisplayName("modifyComponent updates TEXT field content")
+	void testModifyComponentUpdatesTextFieldContent() {
+		TemplateField tf = new TemplateField(1L, "title", false, FieldTypes.TEXT);
+		TextField existingField = new TextField(10L, "OldText", tf);
+		Component existing = new Component(50L, "OldName", "OldDesc", null, new ArrayList<>(List.of(existingField)));
+
+		when(componentDatabase.existsById(50L)).thenReturn(true);
+		when(componentDatabase.getReferenceById(50L)).thenReturn(existing);
+
+		Component updated = new Component(50L, "NewName", "NewDesc", null, List.of(new TextField(10L, "NewText", tf)));
+
+		resource.modifyComponent("50", updated);
+		assertEquals("NewText", existingField.getContent());
+	}
+
+	@Test
+	@DisplayName("modifyComponent matches each field by templateField among multiple fields")
+	void testModifyComponentMatchesMultipleFields() {
+		TemplateField tf1 = new TemplateField(1L, "title", false, FieldTypes.TEXT);
+		TemplateField tf2 = new TemplateField(2L, "notes", false, FieldTypes.TEXT);
+		TextField existing1 = new TextField(10L, "OldFirst", tf1);
+		TextField existing2 = new TextField(11L, "OldSecond", tf2);
+		Component existing = new Component(50L, "Comp", "Desc", null, new ArrayList<>(List.of(existing1, existing2)));
+
+		when(componentDatabase.existsById(50L)).thenReturn(true);
+		when(componentDatabase.getReferenceById(50L)).thenReturn(existing);
+
+		Component updated = new Component(50L, "Comp", "Desc", null, List.of(
+				new TextField(10L, "NewFirst", tf1),
+				new TextField(11L, "NewSecond", tf2)));
+
+		resource.modifyComponent("50", updated);
+		assertEquals("NewSecond", existing2.getContent());
+	}
+
+	@Test
+	@DisplayName("modifyComponent updates NUMBER field content")
+	void testModifyComponentUpdatesNumberField() {
+		TemplateField otherTf = new TemplateField(2L, "label", false, FieldTypes.TEXT);
+		TemplateField tf = new TemplateField(1L, "voltage", false, FieldTypes.NUMBER);
+		TextField otherExisting = new TextField(9L, "OldLabel", otherTf);
+		NumberField existingField = new NumberField(10L, BigDecimal.ONE, tf);
+		Component existing = new Component(50L, "Comp", "Desc", null,
+				new ArrayList<>(List.of(otherExisting, existingField)));
+
+		when(componentDatabase.existsById(50L)).thenReturn(true);
+		when(componentDatabase.getReferenceById(50L)).thenReturn(existing);
+
+		Component updated = new Component(50L, "Comp", "Desc", null,
+				List.of(new TextField(9L, "NewLabel", otherTf),
+						new NumberField(10L, new BigDecimal("220.5"), tf)));
+
+		resource.modifyComponent("50", updated);
+		assertEquals(new BigDecimal("220.5"), existingField.getContent());
+	}
+
+	@Test
+	@DisplayName("modifyComponent updates DATETIME field content")
+	void testModifyComponentUpdatesDatetimeField() {
+		TemplateField otherTf = new TemplateField(2L, "label", false, FieldTypes.TEXT);
+		TemplateField tf = new TemplateField(1L, "created", false, FieldTypes.DATETIME);
+		TextField otherExisting = new TextField(9L, "OldLabel", otherTf);
+		DatetimeField existingField = new DatetimeField(10L, null, tf);
+		Component existing = new Component(50L, "Comp", "Desc", null,
+				new ArrayList<>(List.of(otherExisting, existingField)));
+
+		when(componentDatabase.existsById(50L)).thenReturn(true);
+		when(componentDatabase.getReferenceById(50L)).thenReturn(existing);
+
+		JSONDatetime newDate = JSONDatetime.parse("2026-10-04T12:00:00Z");
+		Component updated = new Component(50L, "Comp", "Desc", null,
+				List.of(new TextField(9L, "NewLabel", otherTf),
+						new DatetimeField(10L, newDate, tf)));
+
+		resource.modifyComponent("50", updated);
+		assertEquals(newDate, existingField.getContent());
+	}
+
+	@Test
+	@DisplayName("modifyComponent updates LINK field content")
+	void testModifyComponentUpdatesLinkField() {
+		TemplateField otherTf = new TemplateField(2L, "label", false, FieldTypes.TEXT);
+		TemplateField tf = new TemplateField(1L, "parent", false, FieldTypes.LINK);
+		TextField otherExisting = new TextField(9L, "OldLabel", otherTf);
+		LinkField existingField = new LinkField(10L, null, tf);
+		Component existing = new Component(50L, "Comp", "Desc", null,
+				new ArrayList<>(List.of(otherExisting, existingField)));
+
+		when(componentDatabase.existsById(50L)).thenReturn(true);
+		when(componentDatabase.getReferenceById(50L)).thenReturn(existing);
+
+		Component linked = new Component(99L);
+		Component updated = new Component(50L, "Comp", "Desc", null,
+				List.of(new TextField(9L, "NewLabel", otherTf),
+						new LinkField(10L, linked, tf)));
+
+		resource.modifyComponent("50", updated);
+		assertEquals(99L, existingField.getContent().getId());
 	}
 
 	@Test
@@ -343,6 +538,17 @@ public class ComponentResourceTest {
 
 		List<Field> fields = resource.getFieldsComponent("5");
 		assertEquals(1, fields.size());
+	}
+
+	@Test
+	@DisplayName("getFieldsComponent returns non-null field instances with original content")
+	void testGetFieldsComponentReturnsFieldContent() {
+		TextField f1 = new TextField(1L, "text", null);
+		Component component = new Component(5L, "Comp", "desc", null, List.of(f1));
+		when(componentDatabase.findById(5L)).thenReturn(Optional.of(component));
+
+		List<Field> fields = resource.getFieldsComponent("5");
+		assertEquals("text", fields.get(0).getContent());
 	}
 
 	@Test
@@ -418,9 +624,10 @@ public class ComponentResourceTest {
 		assertNotNull(field.getContent());
 	}
 
-	@Test
-	@DisplayName("modifyFieldComponent throws ComponentFieldInvalidValueException on invalid DATETIME string")
-	void testModifyFieldComponentDatetimeInvalid() {
+	@ParameterizedTest
+	@ValueSource(strings = {"invalid-date-format", "", "2026-13-01T00:00:00Z", "2026-10-04"})
+	@DisplayName("modifyFieldComponent throws ComponentFieldInvalidValueException on invalid DATETIME strings")
+	void testModifyFieldComponentDatetimeInvalid(String invalidDate) {
 		TemplateField tf = new TemplateField(1L, "timestamp", false, FieldTypes.DATETIME);
 		DatetimeField field = new DatetimeField(10L, null, tf);
 
@@ -428,7 +635,7 @@ public class ComponentResourceTest {
 		doReturn(field).when(sqlFieldDao).getByTemplateFieldName("timestamp");
 
 		assertThrows(ComponentFieldInvalidValueException.class,
-				() -> resource.modifyFieldComponent("1", "timestamp", new JSONString("invalid-date-format")));
+				() -> resource.modifyFieldComponent("1", "timestamp", new JSONString(invalidDate)));
 	}
 
 	@Test
@@ -446,7 +653,7 @@ public class ComponentResourceTest {
 		assertEquals(99L, field.getContent().getId());
 	}
 
-	@Disabled("ISSUE #3: Falla porque getReferenceById no valida existencia y no lanza ComponentFieldInvalidValueException")
+	@Disabled("Bug conocido: getReferenceById no valida existencia y no lanza ComponentFieldInvalidValueException")
 	@Test
 	@DisplayName("modifyFieldComponent throws ComponentFieldInvalidValueException when linked component does not exist")
 	void testModifyFieldComponentLinkInvalid() {
@@ -460,20 +667,21 @@ public class ComponentResourceTest {
 				() -> resource.modifyFieldComponent("1", "parentDevice", new JSONString("999")));
 	}
 
-	@Test
-	@DisplayName("modifyFieldComponent updates NUMBER field with valid BigDecimal")
-	void testModifyFieldComponentNumberValid() {
+	@ParameterizedTest
+	@ValueSource(strings = {"0", "-42.5", "220.5", "9999999.9999"})
+	@DisplayName("modifyFieldComponent updates NUMBER field with valid BigDecimal partitions")
+	void testModifyFieldComponentNumberValid(String rawNumber) {
 		TemplateField tf = new TemplateField(1L, "voltage", false, FieldTypes.NUMBER);
 		NumberField field = new NumberField(10L, null, tf);
 
 		when(sqlFieldDao.existsByTemplateFieldName("voltage")).thenReturn(true);
 		doReturn(field).when(sqlFieldDao).getByTemplateFieldName("voltage");
 
-		resource.modifyFieldComponent("1", "voltage", new JSONString("220.5"));
-		assertEquals(new BigDecimal("220.5"), field.getContent());
+		resource.modifyFieldComponent("1", "voltage", new JSONString(rawNumber));
+		assertEquals(new BigDecimal(rawNumber), field.getContent());
 	}
 
-	@Disabled("ISSUE #4: Falla con NumberFormatException no capturada en código original (capturaba EntityNotFoundException)")
+	@Disabled("Bug conocido: NumberFormatException no capturada en código original (capturaba EntityNotFoundException)")
 	@Test
 	@DisplayName("modifyFieldComponent throws ComponentFieldInvalidValueException on invalid NUMBER format")
 	void testModifyFieldComponentNumberInvalid() {
@@ -529,7 +737,7 @@ public class ComponentResourceTest {
 				() -> resource.removeComponentField("1", "mandatoryField"));
 	}
 
-	@Disabled("ISSUE #5: Falla porque ComponentResource pasa idPath en lugar de fieldName al constructor de ComponentFieldIsMandatoryException")
+	@Disabled("Bug conocido: ComponentResource pasa idPath en lugar de fieldName al constructor de ComponentFieldIsMandatoryException")
 	@Test
 	@DisplayName("removeComponentField provides accurate fieldName in exception message")
 	void testRemoveComponentFieldMandatoryMessageAccuracy() {
@@ -557,5 +765,14 @@ public class ComponentResourceTest {
 
 		resource.removeComponentField("1", "optionalField");
 		assertNull(field.getContent());
+	}
+
+	@Test
+	@DisplayName("removeComponentField throws TemplateFieldNotFoundException when DAO throws EntityNotFoundException")
+	void testRemoveComponentFieldNotFoundThrows() {
+		when(sqlFieldDao.getByTemplateFieldName("missingField")).thenThrow(new EntityNotFoundException());
+
+		assertThrows(TemplateFieldNotFoundException.class,
+				() -> resource.removeComponentField("1", "missingField"));
 	}
 }
