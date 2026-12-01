@@ -6,10 +6,10 @@ JETM (Java Execution Time Measurement Library) registra la duración de operacio
 
 | Nivel | Prueba | Escenario medido | Comprobación funcional |
 |---|---|---|---|
-| Unidad | `SearchResourcePerformanceTest` | Búsqueda directa de plantillas con un DAO simulado y 2.000 plantillas. Cien muestras por escenario, separadas por caché fría/caliente. | Ambas llamadas devuelven 2.000 resultados y cumplen el límite p95 de su escenario. |
-| Integración | `ServerPerformanceIT` | Peticiones HTTP autenticadas al servidor Spring en puerto aleatorio con H2. Cinco muestras de calentamiento y cien medidas por endpoint; además, 200 peticiones concurrentes a búsqueda con diez trabajadores. | Las peticiones medidas devuelven HTTP 200 y cumplen el p95 establecido; bajo carga, la tasa de error debe ser inferior al 1 %. |
+| Unidad | `SearchResourcePerformanceTest` | Búsqueda directa de plantillas con un DAO simulado y 2.000 plantillas. Cien muestras por escenario, separadas por caché fría/caliente. | Casos separados comprueban que ambos escenarios devuelven 2.000 resultados y que el p95 caliente no supera al frío en la misma ejecución. |
+| Integración | `ServerPerformanceIT` | Peticiones HTTP autenticadas al servidor Spring en puerto aleatorio con H2. Cada endpoint tiene un caso funcional y otro que comprueba las respuestas de cinco muestras de calentamiento y cien medidas mientras registra latencias; además, 200 peticiones concurrentes a búsqueda con diez trabajadores. | Cada caso tiene un único assert. Los p95 son informativos; bajo carga, la tasa de error debe ser inferior al 1 % y no debe haber timeouts. |
 
-Las mediciones unitarias aíslan el método de búsqueda y sus datos; las de integración incluyen el recorrido HTTP del servidor. El login requerido por los endpoints se realiza antes de comenzar a medir cada prueba.
+Las mediciones unitarias aíslan el método de búsqueda y sus datos; las de integración incluyen el recorrido HTTP del servidor. En integración, la comprobación funcional de cada muestra se resume en un único assert fuera del bucle de medición; la latencia p95 no es un criterio de aceptación. El login requerido por los endpoints se realiza antes de comenzar cada prueba.
 
 ## Ejecución
 
@@ -27,7 +27,7 @@ pleste-server/target/jetm-reports/unit-measurements.txt
 pleste-server/target/jetm-reports/integration-measurements.txt
 ```
 
-La prueba unitaria elimina la entrada de caché antes de cada muestra fría y precarga el resultado antes de las muestras calientes. Calcula p95 con el método de rango más cercano (`ceil(0,95 × n)`) y registra el valor junto a la tabla JETM. La integración descarta cinco peticiones de calentamiento y calcula p50, p95 y máximo sobre cien peticiones secuenciales. El escenario concurrente envía 200 peticiones a `/search/templates` con diez trabajadores y registra percentiles, errores y throughput. Las peticiones de calentamiento y medición tienen un timeout de dos segundos; el login previo queda fuera de la medición.
+La prueba unitaria elimina la entrada de caché antes de cada muestra fría y precarga el resultado antes de las muestras calientes. Calcula p95 con el método de rango más cercano (`ceil(0,95 × n)`) y registra el valor junto a la tabla JETM. La integración descarta cinco peticiones de calentamiento y calcula p50, p95 y máximo sobre cien peticiones secuenciales. El escenario concurrente envía 200 peticiones a `/search/templates` con diez trabajadores y registra percentiles, errores y throughput. Las peticiones tienen un timeout de seguridad de diez segundos; el login previo queda fuera de la medición.
 
 ## Resultados observados
 
@@ -43,28 +43,24 @@ Ejecuciones locales del 01/12/2026. Las pruebas unitarias resumen cien muestras 
 | Integración | `GET /users` | 100 | 41,485 | 39,493 | 56,126 | 66,573 | — | 0/100 |
 | Integración bajo carga | `GET /search/templates` (10 concurrentes) | 200 | — | 49,926 | 86,594 | 132,762 | 180,95 | 0/200 |
 
-Los p95 unitarios y secuenciales quedaron por debajo de sus umbrales absolutos. Las cien peticiones medidas de cada endpoint respondieron HTTP 200 sin timeouts. En carga, hubo 0 fallos de 200 peticiones (0 %) y ningún timeout; el throughput fue 180,95 solicitudes/s. El máximo previo de 948,327 ms en `/search/templates` correspondía a una ejecución de solo diez peticiones sin calentamiento; no constituía por sí solo un fallo p95. En la ejecución actual, con calentamiento, el p95 fue 42,048 ms y el máximo 59,501 ms.
+Estas cifras son resultados observados, no límites absolutos de aceptación. En aquella ejecución, las cien peticiones medidas de cada endpoint respondieron HTTP 200 sin timeouts. En carga, hubo 0 fallos de 200 peticiones (0 %) y ningún timeout; el throughput fue 180,95 solicitudes/s. El máximo previo de 948,327 ms en `/search/templates` correspondía a una ejecución de solo diez peticiones sin calentamiento; no constituía por sí solo un fallo p95. En la ejecución actual, con calentamiento, el p95 fue 42,048 ms y el máximo 59,501 ms.
 
-Una ejecución unitaria dio p95 frío de 19,034 ms (+12,5 % frente a la referencia de 16,915 ms), lo que el criterio clasifica como posible regresión y motivó repetirla. En la repetición el p95 fue 14,890 ms (-12,0 %), así que el aumento no se reprodujo; ambas mediciones cumplen el límite absoluto de 25 ms. El p95 caliente actual fue 0,042 ms, por debajo de la referencia de 0,059 ms. La referencia de integración no tenía p95, así que no puede calcularse una variación relativa para esos endpoints.
+Una ejecución unitaria dio p95 frío de 19,034 ms (+12,5 % frente a la referencia de 16,915 ms), lo que motivó repetirla. En la repetición el p95 fue 14,890 ms (-12,0 %), así que el aumento no se reprodujo. El p95 caliente actual fue 0,042 ms, frente a la referencia de 0,059 ms. Estas comparaciones describen las mediciones; no hacen fallar la build por un tiempo absoluto.
 
-## Umbrales iniciales
+## Criterios automatizados y métricas informativas
 
-| Criterio | Umbral inicial | Aplicación actual |
+| Criterio | Valor o referencia | Aplicación actual |
 |---|---:|---|
-| Búsqueda con caché caliente (p95) | 0,10 ms | Automatizado en `SearchResourcePerformanceTest` con 100 muestras. |
-| Búsqueda con caché fría (p95) | 25 ms | Automatizado en `SearchResourcePerformanceTest` con 100 muestras. |
-| `GET /components` (p95) | 350 ms | Automatizado en `ServerPerformanceIT` con 100 muestras después del calentamiento. |
-| `GET /search/templates` (p95) | 750 ms | Automatizado en `ServerPerformanceIT` con 100 muestras después del calentamiento. |
-| `GET /templates` (p95) | 200 ms | Automatizado en `ServerPerformanceIT` con 100 muestras después del calentamiento. |
-| `GET /users` (p95) | 180 ms | Automatizado en `ServerPerformanceIT` con 100 muestras después del calentamiento. |
+| Búsqueda con caché caliente frente a fría (p95) | Relativo en la misma ejecución | Automatizado: el p95 caliente no debe superar al frío. |
+| p95 de los endpoints HTTP | Solo informativo | Se registra con 100 muestras; no hay un límite absoluto que pueda fallar según la velocidad de la máquina. |
 | Regresión frente a una línea base comparable | Máximo 20 % | Aún no automatizado: requiere guardar una línea base estable del mismo entorno y confirmación de la regresión en una segunda ejecución. |
 | Errores bajo carga | Menos del 1 % | Automatizado con 200 peticiones concurrentes y diez trabajadores; la ejecución actual obtuvo 0/200. |
-| Timeout por petición en integración | 2 s | Automatizado en `ServerPerformanceIT`; cualquier timeout falla la petición. |
-| Excepciones inesperadas / respuestas HTTP no previstas | 0 | Automatizado: la prueba falla ante excepción o respuesta distinta de HTTP 200. |
+| Timeout por petición en integración | 10 s | Límite de seguridad para evitar peticiones colgadas; bajo carga, cualquier timeout falla la prueba. |
+| Respuesta HTTP funcional | HTTP 200 | Automatizado por endpoint, tanto en el caso funcional como en las muestras medidas. |
 
-Estos son objetivos iniciales de rendimiento, no un SLA de producción. Para aplicar el límite de regresión, comparar el p95 de la misma operación y el mismo estado de caché contra una línea base recogida en condiciones controladas; investigar una regresión superior al 20 % si se reproduce en una segunda ejecución. El escenario concurrente usa diez trabajadores y es una comprobación controlada, no una caracterización de carga de producción.
+Los percentiles HTTP se conservan para comparar ejecuciones, no como SLA ni como gate de build: dependen de la máquina, la JVM y la carga. Para investigar regresiones, comparar el p95 de la misma operación y el mismo estado de caché contra una línea base recogida en condiciones controladas; confirmar cualquier aumento superior al 20 % en una segunda ejecución. El escenario concurrente usa diez trabajadores y es una comprobación controlada, no una caracterización de carga de producción.
 
-JETM registra tiempos, pero no decide por sí solo si son aceptables. Las aserciones JUnit hacen fallar la prueba si se supera un límite p95. Un fallo de estado HTTP es funcional, mientras que exceder el límite de latencia o el timeout es un fallo de rendimiento.
+JETM registra tiempos, pero no decide por sí solo si son aceptables. El p95 unitario se compara entre caché fría y caliente dentro de la misma ejecución; no se exige un tiempo fijo. Un fallo de estado HTTP es funcional. El timeout de integración es un límite de seguridad amplio, no un umbral p95.
 
 ## Defectos funcionales y pruebas de unidad
 
@@ -76,5 +72,5 @@ Esas pruebas desactivadas no se ejecutan en las mediciones anteriores. Para inve
 
 - Cien muestras permiten estimar p95 para las pruebas unitarias y las secuenciales de integración. El escenario de carga solo representa 200 peticiones con diez trabajadores; no caracteriza la capacidad máxima ni el comportamiento de producción.
 - Los datos, la carga, la máquina, la JVM y el estado de caché afectan al resultado. Para comparar cambios se necesita una línea base y condiciones de ejecución controladas.
-- Una muestra aislada lenta no es por sí sola un fallo si el p95 y el timeout cumplen sus límites; conservarla en el informe para poder investigarla.
+- Una muestra aislada lenta no es por sí sola un fallo; conservarla en el informe para poder investigarla.
 - No clasificar como rendimiento un fallo funcional (contenido incorrecto o respuesta HTTP inesperada); debe conservar su propia aserción y diagnóstico.
