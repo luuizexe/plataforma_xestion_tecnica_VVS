@@ -34,13 +34,14 @@ Se usan dos indicadores:
 
 ## Resultados globales
 
-Estado medido en el commit `4d8c8e7` de la rama `test/usuarios-auth-cobertura-mutacion` (23/11/2026), después de fusionar `main`. Incluye las pruebas de usuarios (Javi), componentes (Luis) y plantillas (Mario). **Las de búsqueda (Nico) todavía no están integradas.** El código de producción es el original, sin corregir los errores encontrados.
+Estado medido el 01/12/2026 sobre `main` en el commit `3fd525d`, con las pruebas de las cuatro áreas integradas: usuarios (Javi), componentes (Luis), plantillas (Mario) y búsqueda (Nico). El código de producción es el original, sin corregir los errores encontrados.
 
 | Ejecución | Generados | Muertos | Supervivientes | Sin cobertura | Puntuación | Fuerza |
 |---|---|---|---|---|---|---|
 | Primera ejecución (26/10, con las correcciones y sin plantillas) | 415 | 200 | 72 | 143 | 48 % | 74 % |
 | Tras añadir pruebas (26/10, con las correcciones y sin plantillas) | 415 | 222 | 51 | 142 | 53 % | 81 % |
-| **Actual (código original, con plantillas)** | **397** | **229** | **54** | **114** | **58 %** | **81 %** |
+| Código original, con plantillas y sin búsqueda (23/11) | 397 | 229 | 54 | 114 | 58 % | 81 % |
+| **Actual (01/12, con todas las áreas)** | **397** | **345** | **22** | **30** | **86,9 %** | **94,0 %** |
 
 Las dos primeras filas se midieron cuando la rama todavía tenía las correcciones de usuarios y autenticación, que se han retirado. Por eso hay menos mutantes generados: el código de esas correcciones ya no existe.
 
@@ -51,8 +52,10 @@ Por área, en la ejecución actual:
 | Usuarios y autenticación (Javi) | 59 | 57 | 1 | 1 | **96,6 %** | **98,3 %** |
 | Componentes (Luis) | 95 | 72 | 10 | 13 | 75,8 % | 87,8 % |
 | Plantillas (Mario) | 68 | 50 | 5 | 13 | 73,5 % | 90,9 % |
-| Búsqueda (Nico) | 143 | 19 | 38 | 86 | 13,3 % | 33,3 % |
-| Código común | 32 | 31 | 0 | 1 | 96,9 % | 100 % |
+| Búsqueda (Nico) | 143 | 134 | 6 | 3 | 93,7 % | 95,7 % |
+| Código común | 32 | 32 | 0 | 0 | 100 % | 100 % |
+
+Las cifras de usuarios, componentes y plantillas no cambian respecto al 23/11: desde entonces no se han añadido pruebas unitarias en esas áreas. El único mutante de código común que antes quedaba sin cobertura (`OpenApiResource.getOpenApi`) ahora lo mata `OpenApiResourceTest`.
 
 ## Usuarios, autenticación y código común
 
@@ -74,11 +77,10 @@ Las cifras de `UsersResource` de esta tabla son de cuando tenía las correccione
 |---|---|---|---|
 | `Token.hashCode` (línea 60) | Devolver `0` en lugar de `Objects.hashCode(id)` | Superviviente | **Mutante equivalente para cualquier prueba de comportamiento.** Con una constante como `0` se sigue cumpliendo el contrato con `equals`: dos tokens iguales tienen el mismo hash. El contrato no obliga a que dos tokens distintos tengan hashes distintos, así que una prueba que lo exigiera estaría probando la implementación y no el comportamiento. |
 | `AuthorizationManager.filter` (línea 39) | Negar `token == null` al construir el mensaje de error | Sin cobertura | Es la excepción de una petición sin token a una ruta protegida. Solo la ejecutan `testRequestWithoutToken` y `testRequestWithEmptyToken`, desactivadas porque el código responde 404 en lugar de 401. Se cubrirá al corregir el error y reactivarlas. |
-| `OpenApiResource.getOpenApi` (línea 26) | Devolver `null` | Sin cobertura | Solo se ejecuta sirviendo el documento OpenAPI por HTTP. Necesita el `ServletConfig` y la `Application` de Jersey, que se inyectan en tiempo de ejecución. Lo prueba `AuthorizationIT.testOpenApiWithoutToken` (responde 200 sin token), que PIT no ejecuta por ser de integración. |
 
 ## Supervivientes en otras áreas
 
-Se dejan anotados para que cada responsable añada las pruebas. **Hay que volver a ejecutar PIT cuando estén integradas las pruebas de búsqueda**, porque las cifras de esa área cambiarán por completo.
+En componentes y plantillas se dejan anotados para que cada responsable añada las pruebas o justifique el mutante. En búsqueda, todo lo que queda está justificado.
 
 **Componentes (Luis): 10 supervivientes y 13 sin cobertura.**
 
@@ -105,19 +107,20 @@ Los 13 sin cobertura son los casos `DATETIME`, `LINK` y `NUMBER` de `modifyCompo
 
 De los 13 sin cobertura, 11 son de `modifyFieldTemplate` y `removeTemplateField`, que solo ejecutan pruebas desactivadas por la condición invertida de `templateDoesntContainsField`. Los otros 2 son la rama de `equals` con un objeto de otro tipo en `Template` y `TemplateField`.
 
-**Búsqueda (Nico): 38 supervivientes y 86 sin cobertura.**
+**Búsqueda (Nico): 6 supervivientes y 3 sin cobertura.**
 
-- **`search.FindListener` (10 supervivientes):** se pueden eliminar las llamadas que añaden nodos al árbol (`appendNode`, `enterExpAnd`, `enterExpOr`, `enterTestIn`…) sin que falle ninguna prueba. Las pruebas actuales no comprueban la estructura del árbol que se genera.
-- **`search.TestIn`, `TestString`, `TestNumber.Operator` (11 supervivientes):** se pueden negar las comparaciones de `matches` y `getOperator`.
-- **`search.AndNode`, `OrNode`, `RootNode`, `Node` (7 supervivientes):** se pueden cambiar `&&`/`||` o devolver siempre `true`/`false` en `matches`.
-- **`SearchResource` (8 supervivientes):** los límites de la paginación de resultados (`<` por `<=`) y las listas vacías.
-- **`JSONDatetime` (2 supervivientes):** `parse` y `now` pueden devolver `null`.
+Con las pruebas de búsqueda integradas, el área pasa de 19 a 134 mutantes muertos. Los 38 supervivientes de la ejecución del 23/11 (`FindListener`, `TestIn`, `TestString`, `TestNumber.Operator`, los nodos `AndNode`/`OrNode`/`RootNode`/`Node` y `JSONDatetime`) ya están todos muertos, y `EntityFactory` y `TestNumber` tienen todos sus mutantes cubiertos. Lo que queda está en la paginación de `SearchResource`, que es igual en `searchTemplates`, `searchComponents` y `searchUsers`:
 
-Los 86 sin cobertura son sobre todo `EntityFactory` y `TestNumber`, que ninguna prueba unitaria ejecuta.
+| Clase y línea | Mutante | Estado | Justificación |
+|---|---|---|---|
+| `SearchResource` (85, 126 y 168) | Cambiar `to > result.size()` por `to >= result.size()` | Superviviente | **Mutante equivalente.** Cuando `to` es igual al tamaño, el código mutado ejecuta `to = result.size()`, que deja `to` con el mismo valor. No hay entrada que dé un resultado distinto. |
+| `SearchResource` (89, 130 y 172) | Cambiar `from > to` por `from >= to` | Superviviente | **Mutante equivalente.** Cuando `from` es igual a `to`, el código mutado ejecuta `from = to`, que tampoco cambia nada. |
+| `SearchResource` (96, 137 y 179) | Devolver `null` en lugar de la lista vacía del `catch (IndexOutOfBoundsException)` | Sin cobertura | Solo se llega con un `skip` negativo. La prueba que lo usa (`SearchResourceTest.testSearchTemplatesNegativeSkip`) está desactivada por el error [#70](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/70): se devuelve una lista vacía en lugar de un error o de empezar desde 0. |
 
 ## Conclusión
 
 - En usuarios y autenticación, todos los mutantes que ejecutan las pruebas activas están muertos salvo uno, que es equivalente (57 de 59). El único sin cobertura está en código que solo recorren pruebas desactivadas por un error conocido. La cobertura de estas clases se apoya en asserts que comprueban el comportamiento, no solo en ejecutar las líneas.
 - PIT encontró en el código común algo que la cobertura no mostraba: `DataLoader` aparecía al 100 % de líneas en JaCoCo, pero ninguna prueba unitaria comprobaba lo que hacía (0 de 17 mutantes muertos). Ahora está a 17/17.
 - Con las pruebas de plantillas integradas, esa área pasa de 24 a 50 mutantes muertos, y lo que queda sin cobertura es casi todo código bloqueado por un error conocido.
-- En búsqueda, la diferencia entre puntuación y fuerza muestra que la mayor parte de lo que falta es código todavía sin pruebas. Los supervivientes listados arriba indican qué asserts añadir cuando se escriban.
+- Con las pruebas de búsqueda integradas, el proyecto pasa del 58 % al 86,9 % de puntuación y del 81 % al 94,0 % de fuerza. En búsqueda solo sobreviven mutantes equivalentes, y lo que queda sin cobertura es código bloqueado por un error conocido.
+- Lo que falta para cerrar el análisis son los supervivientes de componentes y plantillas listados arriba: cada uno indica qué assert añadir o, en los `hashCode`, por qué el mutante es equivalente.

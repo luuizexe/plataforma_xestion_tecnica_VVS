@@ -246,12 +246,16 @@ public class UsersResourceTest {
 		User alice = user(1, "alice");
 		givenExistingUser(alice);
 		when(tokenDatabase.save(any(Token.class))).thenAnswer(invocation -> invocation.getArgument(0));
-		ArgumentCaptor<Token> saved = ArgumentCaptor.forClass(Token.class);
 
 		resource.login("alice", new JSONString(PASSWORD));
 
+		assertSame(alice, savedToken().getUser());
+	}
+
+	private Token savedToken() {
+		ArgumentCaptor<Token> saved = ArgumentCaptor.forClass(Token.class);
 		verify(tokenDatabase).save(saved.capture());
-		assertSame(alice, saved.getValue().getUser());
+		return saved.getValue();
 	}
 
 	@Test
