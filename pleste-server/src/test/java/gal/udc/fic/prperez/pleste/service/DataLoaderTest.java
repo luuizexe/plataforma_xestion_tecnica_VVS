@@ -57,6 +57,13 @@ public class DataLoaderTest {
 		return saved.getValue();
 	}
 
+	private List<String> savedTemplateNames() {
+		ArgumentCaptor<Template> saved = ArgumentCaptor.forClass(Template.class);
+		dataLoader.run(null);
+		verify(templateDatabase, atLeastOnce()).save(saved.capture());
+		return saved.getAllValues().stream().map(Template::getName).toList();
+	}
+
 	private Template savedTemplate(String name) {
 		ArgumentCaptor<Template> saved = ArgumentCaptor.forClass(Template.class);
 		dataLoader.run(null);
@@ -107,10 +114,7 @@ public class DataLoaderTest {
 	@Test
 	@DisplayName("Without default templates, the three of them are created in order")
 	void testDefaultTemplatesCreated() {
-		ArgumentCaptor<Template> saved = ArgumentCaptor.forClass(Template.class);
-		dataLoader.run(null);
-		verify(templateDatabase, times(3)).save(saved.capture());
-		assertEquals(List.of("Ordenador", "Licencia", "Programa"), saved.getAllValues().stream().map(Template::getName).toList());
+		assertEquals(List.of("Ordenador", "Licencia", "Programa"), savedTemplateNames());
 	}
 
 	@ParameterizedTest
