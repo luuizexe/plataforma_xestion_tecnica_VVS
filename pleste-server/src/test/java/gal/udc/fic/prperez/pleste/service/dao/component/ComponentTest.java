@@ -2,10 +2,14 @@ package gal.udc.fic.prperez.pleste.service.dao.component;
 
 import gal.udc.fic.prperez.pleste.service.dao.template.Template;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -164,14 +168,14 @@ public class ComponentTest {
 	@DisplayName("equals returns false when comparing against null")
 	void testEqualsNull() {
 		Component c1 = new Component(42L);
-		assertNotEquals(null, c1);
+		assertFalse(c1.equals(null));
 	}
 
 	@Test
 	@DisplayName("equals returns false when comparing against different class")
 	void testEqualsDifferentClass() {
 		Component c1 = new Component(42L);
-		assertNotEquals("42", c1);
+		assertFalse(c1.equals("42"));
 	}
 
 	@Test
@@ -196,5 +200,31 @@ public class ComponentTest {
 		Component c1 = new Component();
 		Component c2 = new Component();
 		assertEquals(c1.hashCode(), c2.hashCode());
+	}
+
+	@ParameterizedTest
+	@ValueSource(longs = {0L, 1L, 100L, Long.MAX_VALUE})
+	@DisplayName("Id constructor and getId work across boundary values")
+	void testIdBoundaryValues(long id) {
+		Component component = new Component(id);
+		assertEquals(id, component.getId());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"Sensor", "A", "Device-01_Alpha", "   "})
+	@DisplayName("setName preserves parameterized component names")
+	void testSetNameParameterized(String name) {
+		Component component = new Component();
+		component.setName(name);
+		assertEquals(name, component.getName());
+	}
+
+	@RepeatedTest(5)
+	@DisplayName("setId and getId preserve random generated ids")
+	void testSetIdRandom() {
+		long randomId = Math.abs(new Random().nextLong());
+		Component component = new Component();
+		component.setId(randomId);
+		assertEquals(randomId, component.getId());
 	}
 }

@@ -3,7 +3,12 @@ package gal.udc.fic.prperez.pleste.service.dao.component;
 import gal.udc.fic.prperez.pleste.service.dao.template.FieldTypes;
 import gal.udc.fic.prperez.pleste.service.dao.template.TemplateField;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -121,14 +126,14 @@ public class FieldTest {
 	@DisplayName("equals returns false when compared to null")
 	void testEqualsNull() {
 		ConcreteField f1 = new ConcreteField(10L);
-		assertNotEquals(null, f1);
+		assertFalse(f1.equals(null));
 	}
 
 	@Test
 	@DisplayName("equals returns false when compared to different type")
 	void testEqualsDifferentType() {
 		ConcreteField f1 = new ConcreteField(10L);
-		assertNotEquals("StringObject", f1);
+		assertFalse(f1.equals("StringObject"));
 	}
 
 	@Test
@@ -153,5 +158,23 @@ public class FieldTest {
 		ConcreteField f1 = new ConcreteField();
 		ConcreteField f2 = new ConcreteField();
 		assertEquals(f1.hashCode(), f2.hashCode());
+	}
+
+	@ParameterizedTest
+	@ValueSource(longs = {0L, 1L, -1L, Long.MAX_VALUE})
+	@DisplayName("setId preserves boundary ids")
+	void testSetIdBoundary(long id) {
+		ConcreteField field = new ConcreteField();
+		field.setId(id);
+		assertEquals(id, field.getId());
+	}
+
+	@RepeatedTest(5)
+	@DisplayName("setId and getId preserve random ids")
+	void testSetIdRandom() {
+		long randomId = Math.abs(new Random().nextLong());
+		ConcreteField field = new ConcreteField();
+		field.setId(randomId);
+		assertEquals(randomId, field.getId());
 	}
 }
