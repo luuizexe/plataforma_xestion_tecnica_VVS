@@ -9,6 +9,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.Map;
 
 /**
@@ -26,12 +27,19 @@ class ApiTestClient {
 	}
 
 	HttpResponse<String> send(String method, String path, String token, Object body) {
+		return send(method, path, token, body, null);
+	}
+
+	private HttpResponse<String> send(String method, String path, String token, Object body, Duration requestTimeout) {
 		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(baseUrl + path))
 				.header("Accept", "application/json")
 				.header("Content-Type", "application/json")
 				.method(method, body == null
 						? HttpRequest.BodyPublishers.noBody()
 						: HttpRequest.BodyPublishers.ofString(toJson(body)));
+		if (requestTimeout != null) {
+			request.timeout(requestTimeout);
+		}
 		if (token != null) {
 			request.header(TOKEN_HEADER, token);
 		}
@@ -52,6 +60,10 @@ class ApiTestClient {
 
 	int status(String method, String path, String token) {
 		return status(method, path, token, null);
+	}
+
+	int statusWithTimeout(String method, String path, String token, Duration requestTimeout) {
+		return send(method, path, token, null, requestTimeout).statusCode();
 	}
 
 	/** Fai login e devolve o token, ou null se o servidor non o acepta. */
