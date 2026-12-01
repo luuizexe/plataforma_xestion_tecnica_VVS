@@ -3,7 +3,12 @@ package gal.udc.fic.prperez.pleste.service.dao.component;
 import gal.udc.fic.prperez.pleste.service.dao.template.FieldTypes;
 import gal.udc.fic.prperez.pleste.service.dao.template.TemplateField;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -99,5 +104,25 @@ public class LinkFieldTest {
 		LinkField f1 = new LinkField(30L, null, null);
 		LinkField f2 = new LinkField(31L, null, null);
 		assertNotEquals(f1, f2);
+	}
+
+	@ParameterizedTest
+	@ValueSource(longs = {1L, 42L, Long.MAX_VALUE})
+	@DisplayName("setContent preserves linked components with boundary ids")
+	void testSetContentParameterized(long targetId) {
+		Component linked = new Component(targetId);
+		LinkField field = new LinkField();
+		field.setContent(linked);
+		assertEquals(targetId, field.getContent().getId());
+	}
+
+	@RepeatedTest(5)
+	@DisplayName("setContent preserves linked components with random ids")
+	void testSetContentRandom() {
+		long randomId = Math.abs(new Random().nextLong());
+		Component linked = new Component(randomId);
+		LinkField field = new LinkField();
+		field.setContent(linked);
+		assertEquals(randomId, field.getContent().getId());
 	}
 }

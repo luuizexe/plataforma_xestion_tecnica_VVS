@@ -3,7 +3,12 @@ package gal.udc.fic.prperez.pleste.service.dao.component;
 import gal.udc.fic.prperez.pleste.service.dao.template.FieldTypes;
 import gal.udc.fic.prperez.pleste.service.dao.template.TemplateField;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -111,5 +116,23 @@ public class TextFieldTest {
 		TextField f1 = new TextField(1L, "a", null);
 		TextField f2 = new TextField(2L, "a", null);
 		assertNotEquals(f1, f2);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"", " ", "A", "Text with spaces and ñáéíóú", "{\"json\":true}"})
+	@DisplayName("setContent preserves parameterized text partitions")
+	void testSetContentParameterized(String text) {
+		TextField field = new TextField();
+		field.setContent(text);
+		assertEquals(text, field.getContent());
+	}
+
+	@RepeatedTest(5)
+	@DisplayName("setContent preserves random strings")
+	void testSetContentRandom() {
+		String randomText = "text-" + UUID.randomUUID();
+		TextField field = new TextField();
+		field.setContent(randomText);
+		assertEquals(randomText, field.getContent());
 	}
 }

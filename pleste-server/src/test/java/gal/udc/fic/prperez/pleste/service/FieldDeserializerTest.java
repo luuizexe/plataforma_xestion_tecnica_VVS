@@ -1,14 +1,19 @@
 package gal.udc.fic.prperez.pleste.service;
 
 import com.fasterxml.jackson.core.JacksonException;
+import com.fasterxml.jackson.core.JsonLocation;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import gal.udc.fic.prperez.pleste.service.dao.component.*;
 import gal.udc.fic.prperez.pleste.service.dao.template.FieldTypes;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -212,11 +217,78 @@ public class FieldDeserializerTest {
 	}
 
 	@Test
-	@DisplayName("FieldDeserializerJacksonException getters return expected values")
+	@DisplayName("FieldDeserializerJacksonException getOriginalMessage returns expected value")
 	void testCustomExceptionGetters() {
 		FieldDeserializer deserializer = new FieldDeserializer();
 		FieldDeserializer.FieldDeserializerJacksonException ex =
 				new FieldDeserializer.FieldDeserializerJacksonException(null, "Test error message", deserializer, null);
 		assertEquals("Test error message", ex.getOriginalMessage());
+	}
+
+	@Test
+	@DisplayName("FieldDeserializerJacksonException getLocation returns expected JsonLocation")
+	void testCustomExceptionGetLocation() {
+		JsonLocation location = new JsonLocation(null, 10L, 2, 5);
+		FieldDeserializer deserializer = new FieldDeserializer();
+		FieldDeserializer.FieldDeserializerJacksonException ex =
+				new FieldDeserializer.FieldDeserializerJacksonException(location, "msg", deserializer, null);
+		assertSame(location, ex.getLocation());
+	}
+
+	@Test
+	@DisplayName("FieldDeserializerJacksonException getProcessor returns expected FieldDeserializer")
+	void testCustomExceptionGetProcessor() {
+		FieldDeserializer deserializer = new FieldDeserializer();
+		FieldDeserializer.FieldDeserializerJacksonException ex =
+				new FieldDeserializer.FieldDeserializerJacksonException(null, "msg", deserializer, null);
+		assertSame(deserializer, ex.getProcessor());
+	}
+
+	@Test
+	@DisplayName("Deserialize NUMBER field with NaN throws FieldDeserializerJacksonException via IllegalArgumentException catch")
+	void testDeserializeNumberNaNThrowsWrongContent() throws Exception {
+		String json = """
+				{
+				  "id": 6,
+				  "type": "NUMBER",
+				  "content": "NaN",
+				  "templateField": { "id": 11, "name": "price", "mandatory": true, "type": "NUMBER" }
+				}
+				""";
+		var parser = objectMapper.createParser(json);
+		FieldDeserializer deserializer = new FieldDeserializer();
+		assertThrows(FieldDeserializer.FieldDeserializerJacksonException.class,
+				() -> deserializer.deserialize(parser, null));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"UNKNOWN_TYPE", "", "BOOLEAN", "text"})
+	@DisplayName("Deserialize field with invalid parameterized type throws JacksonException")
+	void testDeserializeInvalidTypeParameterized(String invalidType) {
+		String json = """
+				{
+				  "id": 5,
+				  "type": "%s",
+				  "templateField": { "id": 14, "name": "test", "mandatory": false, "type": "TEXT" }
+				}
+				""".formatted(invalidType);
+		assertThrows(JacksonException.class,
+				() -> objectMapper.readValue(json, Field.class));
+	}
+
+	@RepeatedTest(5)
+	@DisplayName("Deserialize NUMBER field preserves random decimal content")
+	void testDeserializeNumberRandom() throws Exception {
+		double randomVal = new Random().nextInt(10000) / 100.0;
+		String json = """
+				{
+				  "id": 2,
+				  "type": "NUMBER",
+				  "content": %s,
+				  "templateField": { "id": 11, "name": "price", "mandatory": true, "type": "NUMBER" }
+				}
+				""".formatted(randomVal);
+		Field<?> field = objectMapper.readValue(json, Field.class);
+		assertEquals(BigDecimal.valueOf(randomVal), field.getContent());
 	}
 }

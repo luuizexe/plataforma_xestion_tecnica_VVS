@@ -3,9 +3,13 @@ package gal.udc.fic.prperez.pleste.service.dao.component;
 import gal.udc.fic.prperez.pleste.service.dao.template.FieldTypes;
 import gal.udc.fic.prperez.pleste.service.dao.template.TemplateField;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -125,5 +129,24 @@ public class NumberFieldTest {
 		NumberField f1 = new NumberField(5L, BigDecimal.ONE, null);
 		NumberField f2 = new NumberField(6L, BigDecimal.ONE, null);
 		assertNotEquals(f1, f2);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"0", "-1", "0.0001", "999999999.999999", "-99999.5"})
+	@DisplayName("setContent preserves parameterized numeric boundary values")
+	void testSetContentParameterized(String rawNumber) {
+		BigDecimal expected = new BigDecimal(rawNumber);
+		NumberField field = new NumberField();
+		field.setContent(expected);
+		assertEquals(expected, field.getContent());
+	}
+
+	@RepeatedTest(5)
+	@DisplayName("setContent preserves random BigDecimal values")
+	void testSetContentRandom() {
+		BigDecimal randomVal = BigDecimal.valueOf(new Random().nextDouble() * 10000 - 5000);
+		NumberField field = new NumberField();
+		field.setContent(randomVal);
+		assertEquals(randomVal, field.getContent());
 	}
 }
