@@ -34,7 +34,7 @@ Se usan dos indicadores:
 
 ## Resultados globales
 
-Estado medido el 01/12/2026 sobre `main` en el commit `3b6c84d`, con todas las pruebas de las cuatro áreas: usuarios (Javi), componentes (Luis), plantillas (Mario) y búsqueda (Nico). El código de producción es el original, sin corregir los errores encontrados.
+Estado medido el 01/12/2026 sobre `main` en el commit `1d811c4`, con todas las pruebas de las cuatro áreas: usuarios (Javi), componentes (Luis), plantillas (Mario) y búsqueda (Nico). El código de producción es el original, sin corregir los errores encontrados.
 
 | Ejecución | Generados | Muertos | Supervivientes | Sin cobertura | Puntuación | Fuerza |
 |---|---|---|---|---|---|---|
