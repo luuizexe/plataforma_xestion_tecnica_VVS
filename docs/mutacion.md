@@ -34,14 +34,15 @@ Se usan dos indicadores:
 
 ## Resultados globales
 
-Estado medido el 01/12/2026 sobre `main` en el commit `3fd525d`, con las pruebas de las cuatro áreas integradas: usuarios (Javi), componentes (Luis), plantillas (Mario) y búsqueda (Nico). El código de producción es el original, sin corregir los errores encontrados.
+Estado medido el 01/12/2026 sobre `main` en el commit `3b6c84d`, con todas las pruebas de las cuatro áreas: usuarios (Javi), componentes (Luis), plantillas (Mario) y búsqueda (Nico). El código de producción es el original, sin corregir los errores encontrados.
 
 | Ejecución | Generados | Muertos | Supervivientes | Sin cobertura | Puntuación | Fuerza |
 |---|---|---|---|---|---|---|
 | Primera ejecución (26/10, con las correcciones y sin plantillas) | 415 | 200 | 72 | 143 | 48 % | 74 % |
 | Tras añadir pruebas (26/10, con las correcciones y sin plantillas) | 415 | 222 | 51 | 142 | 53 % | 81 % |
 | Código original, con plantillas y sin búsqueda (23/11) | 397 | 229 | 54 | 114 | 58 % | 81 % |
-| **Actual (01/12, con todas las áreas)** | **397** | **345** | **22** | **30** | **86,9 %** | **94,0 %** |
+| Con las pruebas de búsqueda (01/12) | 397 | 345 | 22 | 30 | 86,9 % | 94,0 % |
+| **Actual (01/12, con las pruebas nuevas de componentes y plantillas)** | **397** | **373** | **11** | **13** | **94,0 %** | **97,1 %** |
 
 Las dos primeras filas se midieron cuando la rama todavía tenía las correcciones de usuarios y autenticación, que se han retirado. Por eso hay menos mutantes generados: el código de esas correcciones ya no existe.
 
@@ -50,12 +51,12 @@ Por área, en la ejecución actual:
 | Área | Generados | Muertos | Supervivientes | Sin cobertura | Puntuación | Fuerza |
 |---|---|---|---|---|---|---|
 | Usuarios y autenticación (Javi) | 59 | 57 | 1 | 1 | **96,6 %** | **98,3 %** |
-| Componentes (Luis) | 95 | 72 | 10 | 13 | 75,8 % | 87,8 % |
-| Plantillas (Mario) | 68 | 50 | 5 | 13 | 73,5 % | 90,9 % |
+| Componentes (Luis) | 95 | 93 | 2 | 0 | **97,9 %** | **97,9 %** |
+| Plantillas (Mario) | 68 | 57 | 2 | 9 | 83,8 % | **96,6 %** |
 | Búsqueda (Nico) | 143 | 134 | 6 | 3 | 93,7 % | 95,7 % |
 | Código común | 32 | 32 | 0 | 0 | 100 % | 100 % |
 
-Las cifras de usuarios, componentes y plantillas no cambian respecto al 23/11: desde entonces no se han añadido pruebas unitarias en esas áreas. El único mutante de código común que antes quedaba sin cobertura (`OpenApiResource.getOpenApi`) ahora lo mata `OpenApiResourceTest`.
+En todas las áreas, **los únicos supervivientes que quedan son mutantes equivalentes**, y lo que queda sin cobertura es código que solo recorren pruebas desactivadas por un error conocido. Se detalla en cada sección. El único mutante de código común que el 23/11 quedaba sin cobertura (`OpenApiResource.getOpenApi`) ahora lo mata `OpenApiResourceTest`.
 
 ## Usuarios, autenticación y código común
 
@@ -78,34 +79,34 @@ Las cifras de `UsersResource` de esta tabla son de cuando tenía las correccione
 | `Token.hashCode` (línea 60) | Devolver `0` en lugar de `Objects.hashCode(id)` | Superviviente | **Mutante equivalente para cualquier prueba de comportamiento.** Con una constante como `0` se sigue cumpliendo el contrato con `equals`: dos tokens iguales tienen el mismo hash. El contrato no obliga a que dos tokens distintos tengan hashes distintos, así que una prueba que lo exigiera estaría probando la implementación y no el comportamiento. |
 | `AuthorizationManager.filter` (línea 39) | Negar `token == null` al construir el mensaje de error | Sin cobertura | Es la excepción de una petición sin token a una ruta protegida. Solo la ejecutan `testRequestWithoutToken` y `testRequestWithEmptyToken`, desactivadas porque el código responde 404 en lugar de 401. Se cubrirá al corregir el error y reactivarlas. |
 
-## Supervivientes en otras áreas
+## Componentes y plantillas
 
-En componentes y plantillas se dejan anotados para que cada responsable añada las pruebas o justifique el mutante. En búsqueda, todo lo que queda está justificado.
+### Hallazgos y pruebas nuevas
 
-**Componentes (Luis): 10 supervivientes y 13 sin cobertura.**
+En la ejecución con las pruebas de búsqueda, componentes tenía 10 supervivientes y 13 sin cobertura, y plantillas 5 supervivientes y 13 sin cobertura. Cada uno señalaba algo que las pruebas no comprobaban, y se añadieron pruebas para todos los que se podían matar:
 
-| Clase y línea | Mutante | Qué falta comprobar |
-|---|---|---|
-| `ComponentResource.addComponent` (99) | Negar `getTemplate() == null` al construir el mensaje | El id de la plantilla en el mensaje de `TemplateNotFoundException`. |
-| `ComponentResource.addComponent` (120) | Negar `isFieldMissing(field)` | Qué campos obligatorios aparecen en el mensaje de `ComponentFieldIsMandatoryException`. |
-| `ComponentResource.getComponent` (167) | Eliminar `setTemplate(new Template(id))` | Que la plantilla del componente devuelto solo lleve el id. |
-| `ComponentResource.getFieldsComponent` (268) | Devolver `null` en la conversión de cada campo | El contenido de la lista de campos devuelta, no solo su tamaño. |
-| `ComponentResource.modifyComponent` (185, 189, 191) | Eliminar `setDescription`, eliminar `setContent` de los campos `TEXT` y que el filtro de campos devuelva siempre `true` | Que la modificación guarde la descripción y el contenido de cada campo en su campo correspondiente. |
-| `Component.hashCode` (86), `Field.hashCode` (75) | Devolver `0` | Mutantes equivalentes por el mismo motivo que `Token.hashCode`. |
-| `ComponentExceptionTemplate` (9) | Negar `name != null` | El mensaje de error cuando el componente no tiene nombre. |
+| Clase y línea | Mutante | Qué revelaba | Estado ahora |
+|---|---|---|---|
+| `ComponentResource.addComponent` (99) | Negar `getTemplate() == null` al construir el mensaje | No se comprobaba el id de la plantilla en el mensaje de `TemplateNotFoundException`. | Muerto |
+| `ComponentResource.addComponent` (120) | Negar `isFieldMissing(field)` | No se comprobaba qué campos obligatorios aparecen en el mensaje de `ComponentFieldIsMandatoryException`. | Muerto |
+| `ComponentResource.getComponent` (167) | Eliminar `setTemplate(new Template(id))` | No se comprobaba que la plantilla del componente devuelto solo lleve el id. | Muerto |
+| `ComponentResource.getFieldsComponent` (268) | Devolver `null` en la conversión de cada campo | Solo se comprobaba el tamaño de la lista devuelta, no su contenido. | Muerto |
+| `ComponentResource.modifyComponent` (185-209) | Eliminar `setDescription` o los `setContent`, y forzar el resultado del filtro de campos | No se comprobaba que la modificación guardara la descripción y el contenido de cada tipo de campo. Los casos `DATETIME`, `LINK` y `NUMBER` ni se ejecutaban. | Muertos |
+| `ComponentExceptionTemplate` (9) | Negar `name != null` | No se comprobaba el mensaje cuando el componente no tiene nombre. | Muerto |
+| `Component.equals`, `Field.equals`, `Template.equals`, `TemplateField.equals` | Devolver `true` | Ninguna prueba comparaba con un objeto de otro tipo. | Muertos |
+| `FieldDeserializerJacksonException` (31 y 41) | Devolver `null` en `getLocation()` y `getProcessor()` | Ninguna prueba unitaria llamaba a esos getters. | Muertos |
+| `TemplateResource.getAllTemplates` (104) | Negar `skip == null` | La prueba usaba `skip = 0`, que da el mismo resultado con y sin el mutante. | Muerto |
+| `TemplateResource.getTemplateComponents` (195) | Eliminar `setTemplate(new Template(id))` | No se comprobaba que la plantilla de cada componente devuelto solo lleve el id. | Muerto |
+| `TemplateResource.templateDoesntContainsField` (207) | Que `anyMatch` devuelva siempre `true` | No se probaba un campo que pertenece a otra plantilla. | Muerto |
 
-Los 13 sin cobertura son los casos `DATETIME`, `LINK` y `NUMBER` de `modifyComponent`, la rama de `equals` con un objeto de otro tipo en `Component` y `Field`, y los getters de `FieldDeserializerJacksonException`.
+### Mutantes que quedan y su justificación
 
-**Plantillas (Mario): 5 supervivientes y 13 sin cobertura.**
+| Clase y línea | Mutante | Estado | Justificación |
+|---|---|---|---|
+| `Component.hashCode` (86), `Field.hashCode` (75), `Template.hashCode` (73), `TemplateField.hashCode` (70) | Devolver `0` | Superviviente | Mutantes equivalentes por el mismo motivo que `Token.hashCode`: una constante sigue cumpliendo el contrato con `equals`. |
+| `TemplateResource.modifyFieldTemplate` (273, 277 y 278) y `removeTemplateField` (317, 322, 324, 328 y 330) | Negar condiciones, eliminar llamadas y forzar el resultado del filtro | Sin cobertura (9) | Es el código que va después de comprobar que el campo existe. Solo lo ejecutan las pruebas de modificar y borrar un campo existente, desactivadas por la condición invertida de `templateDoesntContainsField` ([#21](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/21) y [#22](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/22)). |
 
-| Clase y línea | Mutante | Qué falta comprobar |
-|---|---|---|
-| `TemplateResource.getAllTemplates` (104) | Negar `skip == null` | Una página con `skip` distinto de 0: la prueba actual usa `skip = 0`, que da el mismo resultado con y sin el mutante. |
-| `TemplateResource.getTemplateComponents` (195) | Eliminar `setTemplate(new Template(id))` | Que la plantilla de cada componente devuelto solo lleve el id. |
-| `TemplateResource.templateDoesntContainsField` (207) | Que `anyMatch` devuelva siempre `true` | Que un campo de otra plantilla no se considere parte de esta. |
-| `Template.hashCode` (73), `TemplateField.hashCode` (70) | Devolver `0` | Mutantes equivalentes por el mismo motivo que `Token.hashCode`. |
-
-De los 13 sin cobertura, 11 son de `modifyFieldTemplate` y `removeTemplateField`, que solo ejecutan pruebas desactivadas por la condición invertida de `templateDoesntContainsField`. Los otros 2 son la rama de `equals` con un objeto de otro tipo en `Template` y `TemplateField`.
+## Búsqueda
 
 **Búsqueda (Nico): 6 supervivientes y 3 sin cobertura.**
 
@@ -119,8 +120,6 @@ Con las pruebas de búsqueda integradas, el área pasa de 19 a 134 mutantes muer
 
 ## Conclusión
 
-- En usuarios y autenticación, todos los mutantes que ejecutan las pruebas activas están muertos salvo uno, que es equivalente (57 de 59). El único sin cobertura está en código que solo recorren pruebas desactivadas por un error conocido. La cobertura de estas clases se apoya en asserts que comprueban el comportamiento, no solo en ejecutar las líneas.
-- PIT encontró en el código común algo que la cobertura no mostraba: `DataLoader` aparecía al 100 % de líneas en JaCoCo, pero ninguna prueba unitaria comprobaba lo que hacía (0 de 17 mutantes muertos). Ahora está a 17/17.
-- Con las pruebas de plantillas integradas, esa área pasa de 24 a 50 mutantes muertos, y lo que queda sin cobertura es casi todo código bloqueado por un error conocido.
-- Con las pruebas de búsqueda integradas, el proyecto pasa del 58 % al 86,9 % de puntuación y del 81 % al 94,0 % de fuerza. En búsqueda solo sobreviven mutantes equivalentes, y lo que queda sin cobertura es código bloqueado por un error conocido.
-- Lo que falta para cerrar el análisis son los supervivientes de componentes y plantillas listados arriba: cada uno indica qué assert añadir o, en los `hashCode`, por qué el mutante es equivalente.
+- **Todos los supervivientes que quedan en el proyecto son mutantes equivalentes** (los cinco `hashCode` y las seis comparaciones de límites de la paginación de `SearchResource`), y los 13 sin cobertura están en código que solo recorren pruebas desactivadas por un error con su issue (#5, #21, #22 y #70).
+- PIT encontró cosas que la cobertura no mostraba. `DataLoader` aparecía al 100 % de líneas en JaCoCo, pero ninguna prueba unitaria comprobaba lo que hacía (0 de 17 mutantes muertos); ahora está a 17/17. En componentes y plantillas, varias líneas cubiertas no tenían ningún assert sobre su efecto (los mensajes de las excepciones, el contenido de las listas devueltas, la descripción al modificar), y se añadieron las pruebas que faltaban.
+- Desde la primera ejecución, el proyecto pasa del 48 % al 94,0 % de puntuación y del 74 % al 97,1 % de fuerza.

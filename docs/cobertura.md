@@ -17,25 +17,25 @@ Fuera de la medición quedan:
 - **Las clases que genera ANTLR a partir de `Find.g4`** (`FindLexer`, `FindParser`, `FindBaseListener`…), excluidas en el `pom.xml` con el patrón `gal/udc/fic/prperez/pleste/service/Find*`. Es código generado: no lo escribimos ni lo mantenemos nosotros, y probarlo sería probar ANTLR. La clase propia `search.FindListener` sí se mide.
 - **Las interfaces de los DAO** (`SQLUserDao`, `SQLTokenDao`…), que no aparecen porque no tienen código propio: Spring Data JPA genera su implementación en tiempo de ejecución.
 
-Estado medido el 01/12/2026 sobre `main` en el commit `3fd525d`, con las pruebas de las cuatro áreas ya integradas: componentes (Luis), usuarios y autenticación (Javi), plantillas (Mario) y búsqueda y caché (Nico).
+Estado medido el 01/12/2026 sobre `main` en el commit `3b6c84d`, con todas las pruebas de las cuatro áreas: componentes (Luis), usuarios y autenticación (Javi), plantillas (Mario) y búsqueda y caché (Nico).
 
-Los errores encontrados **no se han corregido**: el código de producción es el original y las pruebas que los detectan están desactivadas con `@Disabled`, con el motivo del fallo y su issue. Se ejecutan 1045 pruebas (914 unitarias y 131 de integración), de las que 128 están desactivadas por esa razón (106 unitarias y 22 de integración). Las líneas que solo recorren esas pruebas aparecen como no cubiertas.
+Los errores encontrados **no se han corregido**: el código de producción es el original y las pruebas que los detectan están desactivadas con `@Disabled`, con el motivo del fallo y su issue. Se ejecutan 1156 pruebas (1021 unitarias y 135 de integración), de las que 128 están desactivadas por esa razón (106 unitarias y 22 de integración). Las líneas que solo recorren esas pruebas aparecen como no cubiertas.
 
 ## Resumen
 
 | Ejecución | Líneas | Ramas | Instrucciones |
 |---|---|---|---|
-| Solo unidad | 92,8 % (958/1032) | 90,3 % (336/372) | 92,8 % |
+| Solo unidad | 95,7 % (988/1032) | 94,1 % (350/372) | 95,6 % |
 | Solo integración | 68,0 % (702/1032) | 49,7 % (185/372) | 63,1 % |
-| **Total** | **94,1 % (971/1032)** | **91,4 % (340/372)** | **93,8 %** |
+| **Total** | **95,8 % (989/1032)** | **94,4 % (351/372)** | **95,7 %** |
 
 Por área de trabajo:
 
 | Área | Responsable | Líneas | Ramas |
 |---|---|---|---|
 | Usuarios y autenticación | Javi | 98,6 % (139/141) | 91,9 % (57/62) |
-| Componentes y campos | Luis | 94,3 % (266/282) | 89,5 % (68/76) |
-| Plantillas | Mario | 84,0 % (137/163) | 65,4 % (34/52) |
+| Componentes y campos | Luis | 98,6 % (278/282) | 94,7 % (72/76) |
+| Plantillas | Mario | 87,7 % (143/163) | 78,8 % (41/52) |
 | Búsqueda y caché | Nico | 96,3 % (343/356) | 99,4 % (169/170) |
 | Código común (arranque, errores, DAO factory) | — | 95,6 % (86/90) | 100 % (12/12) |
 
@@ -44,13 +44,15 @@ Evolución del total:
 | Momento | Líneas | Ramas |
 |---|---|---|
 | 23/11, sin las pruebas de búsqueda | 79,9 % | 56,2 % |
-| **01/12, con todas las áreas** | **94,1 %** | **91,4 %** |
+| 01/12, con las pruebas de búsqueda | 94,1 % | 91,4 % |
+| **01/12, con las pruebas que faltaban en componentes y plantillas** | **95,8 %** | **94,4 %** |
 
 ## Qué significan estos números
 
-- **Las pruebas de búsqueda explican casi toda la subida.** Esa área pasa de 55,3 % a 96,3 % de líneas y de 22,4 % a 99,4 % de ramas. Las clases de búsqueda (`TestIn`, `TestString`, `TestNumber.Operator`) son casi todo `switch` y condiciones encadenadas, así que antes, con tres pruebas, se ejecutaban muchas líneas pero pocas ramas. Ahora hay pruebas parametrizadas por operador y por tipo de campo, y todas esas clases están al 100 %.
-- **De las 61 líneas sin cubrir, 49 solo las recorren pruebas desactivadas por un error conocido o no se pueden alcanzar.** Las otras 12 son casos concretos de componentes que todavía no tienen prueba; en plantillas lo pendiente son ramas, no líneas enteras (ver [Clases pendientes de una prueba](#clases-pendientes-de-una-prueba)).
-- **Las pruebas de integración aportan poco a la cobertura, pero mucho a la detección de errores.** Ejecutadas solas cubren el 68 %, y sobre las unitarias solo añaden 13 líneas, todas de `ComponentResource`. Aun así, encontraron fallos **en líneas que las pruebas unitarias ya cubrían**: el error de clave foránea al borrar un usuario ([#17](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/17)) solo aparece con una base de datos real, el login con un token caducado ([#18](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/18)) solo falla al combinar dos condiciones que las pruebas unitarias comprobaban por separado, y la consulta global por nombre de campo ([#3](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/3)) solo falla con varios componentes guardados.
+- **Todas las líneas que quedan sin cubrir están justificadas.** De las 43, 11 no se pueden alcanzar y 32 solo las recorren pruebas desactivadas por un error que tiene su issue. De las 21 ramas sin cubrir, solo una se puede cubrir todavía con una prueba nueva (ver [Pendiente](#pendiente)).
+- **Las pruebas de búsqueda explican la mayor parte de la subida.** Esa área pasó de 55,3 % a 96,3 % de líneas y de 22,4 % a 99,4 % de ramas. Las clases de búsqueda (`TestIn`, `TestString`, `TestNumber.Operator`) son casi todo `switch` y condiciones encadenadas: con pocas pruebas se ejecutan muchas líneas pero pocas ramas. Con pruebas parametrizadas por operador y por tipo de campo, todas esas clases están al 100 %.
+- **Las últimas pruebas de componentes y plantillas cubrieron los casos que se habían dejado pendientes:** el caso `NUMBER` de `modifyComponent`, el `catch` de `removeComponentField`, los `equals` con un objeto de otro tipo, el mensaje de `ComponentExceptionTemplate` sin nombre, el `catch` de `FieldDeserializer`, los getters de `FieldDeserializerJacksonException`, la paginación de `getAllTemplates` con `skip` nulo y el campo repetido en otra plantilla de `addFieldTemplate`.
+- **Las pruebas de integración aportan poco a la cobertura, pero mucho a la detección de errores.** Ejecutadas solas cubren el 68 %, y sobre las unitarias solo añaden una línea y una rama de `ComponentResource`. Aun así, encontraron fallos **en líneas que las pruebas unitarias ya cubrían**: el error de clave foránea al borrar un usuario ([#17](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/17)) solo aparece con una base de datos real, el login con un token caducado ([#18](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/18)) solo falla al combinar dos condiciones que las pruebas unitarias comprobaban por separado, y la consulta global por nombre de campo ([#3](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/3)) solo falla con varios componentes guardados.
 - **El 100 % de cobertura no garantiza que el código esté bien probado.** Una línea cuenta como cubierta aunque ningún assert compruebe su resultado. La calidad de las pruebas se mide aparte con pruebas de mutación ([mutacion.md](mutacion.md)).
 
 ## Justificación clase por clase
@@ -58,8 +60,8 @@ Evolución del total:
 ### Clases al 100 % de líneas y ramas
 
 - **Usuarios y autenticación:** `UsersResource`, `User`, `Token`, `Roles`, `IllegalActionForUserException`, `UserAlreadyExistsException`, `UserNotFoundException`.
-- **Componentes:** `DatetimeField`, `LinkField`, `NumberField`, `TextField`, `ComponentFieldInvalidValueException`, `ComponentFieldIsMandatoryException`, `ComponentFieldNotFoundException`, `ComponentNotFoundException`.
-- **Plantillas:** `FieldTypes`, `TemplateAlreadyExistsException`, `TemplateExceptionTemplate`, `TemplateNotFoundException`, `TemplateStillInUseException`, `TemplateFieldAlreadyExistsException`, `TemplateFieldNotFoundException`.
+- **Componentes:** `Component`, `Field`, `DatetimeField`, `LinkField`, `NumberField`, `TextField`, `FieldDeserializer`, `FieldDeserializer.FieldDeserializerJacksonException`, `ComponentExceptionTemplate`, `ComponentFieldInvalidValueException`, `ComponentFieldIsMandatoryException`, `ComponentFieldNotFoundException`, `ComponentNotFoundException`.
+- **Plantillas:** `Template`, `TemplateField`, `FieldTypes`, `TemplateAlreadyExistsException`, `TemplateExceptionTemplate`, `TemplateNotFoundException`, `TemplateStillInUseException`, `TemplateFieldAlreadyExistsException`, `TemplateFieldNotFoundException`.
 - **Búsqueda:** `JSONString`, `JSONDatetime`, `ParseSearchException`, `search.AndNode`, `OrNode`, `BinaryNode`, `Node`, `RootNode`, `EntityFactory`, `Properties`, `TestIn`, `TestString`, `TestNumber`, `TestNumber.Operator`.
 - **Común:** `DataLoader`, `OpenApiResource`, `SQLDaoFactoryUtil`, `RESTException`, `RESTExceptionSerializable`.
 
@@ -85,33 +87,20 @@ Estas líneas tienen pruebas escritas, pero están desactivadas porque el códig
 | Clase | Qué falta | Pruebas desactivadas e issue |
 |---|---|---|
 | `AuthorizationManager` (90 % líneas, 82 % ramas) | La excepción de una petición sin token a una ruta protegida (línea 39) y la de un token desconocido (línea 57), con sus ramas en las líneas 38 y 42. En la línea 45, la rama de un usuario sin rol. | `testRequestWithoutToken`, `testRequestWithEmptyToken` y `testRequestWithUnknownToken` ([#5](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/5), responde 404 en lugar de 401) y las pruebas `testNoRole*` ([#8](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/8), `NullPointerException` con usuarios sin rol). |
-| `TemplateResource` (72 % líneas, 64 % ramas) | `modifyFieldTemplate` (líneas 271-286) y `removeTemplateField` (líneas 315-334) enteros, y las ramas de `templateDoesntContainsField` (líneas 205 y 207). | Las pruebas de modificar y borrar un campo de `TemplateResourceTest` ([#21](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/21) y [#22](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/22)): la condición invertida de `templateDoesntContainsField` hace que se lance `TemplateFieldNotFoundException` aunque el campo exista. |
+| `TemplateResource` (79 % líneas, 75 % ramas) | En `modifyFieldTemplate` (líneas 272-286) y `removeTemplateField` (líneas 316-334), todo lo que va después de comprobar que el campo existe. Solo se cubre la rama de un campo inexistente. | Las pruebas de modificar y borrar un campo existente de `TemplateResourceTest` ([#21](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/21) y [#22](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/22)): la condición invertida de `templateDoesntContainsField` hace que se lance `TemplateFieldNotFoundException` aunque el campo exista. |
 | `ComponentResource` | En `addComponent`, la rama de una plantilla nula (líneas 97 y 99). | Prueba de plantilla nula de `ComponentResourceTest` ([#2](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/2), `NullPointerException` al construir el mensaje). |
 | `ComponentResource` | En `modifyFieldComponent`, los `catch (EntityNotFoundException)` de `LINK` (líneas 310-311) y de `NUMBER` (líneas 318-319). Con el código actual no se pueden alcanzar: `getReferenceById` no comprueba que el componente exista y `new BigDecimal` lanza `NumberFormatException`. | Pruebas de enlace inexistente y de número mal formado de `ComponentResourceTest` ([#32](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/32) y [#33](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/33)). |
 | `SearchResource` (91 % líneas, 100 % ramas) | Los tres `catch (IndexOutOfBoundsException)` de la paginación (líneas 95-96, 136-137 y 178-179). Solo se llega con un `skip` negativo, que `subList` rechaza. | `SearchResourceTest.testSearchTemplatesNegativeSkip` ([#70](https://github.com/luuizexe/plataforma_xestion_tecnica_VVS/issues/70)): con `skip` negativo se devuelve una lista vacía en lugar de un error o de empezar desde 0. Componentes y usuarios comparten el mismo código y el mismo error. |
 
 En el resto de clases, las pruebas desactivadas no dejan líneas sin cubrir, porque el código que prueban se ejecuta también en otras pruebas: fallan por lo que comprueban sus asserts, no por no llegar a la línea.
 
-### Clases pendientes de una prueba
+### Pendiente
 
-Esto sí se puede cubrir y queda pendiente de una prueba en el área correspondiente. Cuando se añadan, hay que regenerar este documento.
-
-**Componentes (Luis):**
+Solo queda una rama que se puede cubrir con una prueba nueva:
 
 | Clase | Qué falta |
 |---|---|
-| `ComponentResource` | En `modifyComponent`, el caso `NUMBER` del `switch` (líneas 207-212). En `removeComponentField`, el `catch (EntityNotFoundException)` (líneas 364-365). |
-| `FieldDeserializer` | El `catch (IllegalArgumentException)` de contenido con formato incorrecto (líneas 83-84). |
-| `FieldDeserializer.FieldDeserializerJacksonException` | Los getters `getLocation()` y `getProcessor()` (líneas 31 y 41), que solo llama Jackson al construir mensajes de error. |
-| `Component`, `Field` (75 % ramas) | En `equals`, la rama en la que se compara con un objeto de otro tipo. |
-| `ComponentExceptionTemplate` (50 % ramas) | El mensaje cuando el componente no tiene nombre (`name == null`). |
-
-**Plantillas (Mario):**
-
-| Clase | Qué falta |
-|---|---|
-| `TemplateResource` | En `getAllTemplates`, la rama de `skip` nulo con paginación (línea 104). En `addFieldTemplate`, un nombre de campo que ya existe pero en otra plantilla (línea 245). |
-| `Template`, `TemplateField` (75 % ramas) | En `equals`, la rama en la que se compara con un objeto de otro tipo. |
+| `TemplateResource` (plantillas) | En `templateDoesntContainsField` (línea 205), el caso en que la plantilla existe pero el campo no. Se alcanza con `getFieldTemplate` sobre una plantilla existente y un id de campo que no existe; `modifyFieldTemplate` y `removeTemplateField` comprueban antes que el campo exista y no llegan a esa rama. |
 
 ## Cómo regenerar las cifras
 
