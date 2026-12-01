@@ -124,7 +124,7 @@ public class ComponentFieldModificationIT {
 		assertEquals("Updated operational notes", field.getContent());
 	}
 
-	@Disabled("ISSUE #2: Falla con NonUniqueResultException por consulta global getByTemplateFieldName sin filtrar por componentId")
+	@Disabled("Bug conocido: consulta global getByTemplateFieldName sin filtrar por componentId lanza NonUniqueResultException cuando varios componentes comparten nombre de campo")
 	@Test
 	@DisplayName("Modify field fails with NonUniqueResultException when multiple components share field name")
 	void testModifyFieldWithMultipleComponentsThrowsNonUniqueResult() {
